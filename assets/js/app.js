@@ -378,6 +378,40 @@ Hooks.SortablePlan = {
   }
 }
 
+// KeepScroll — holds a horizontally scrolling region (a kanban board) where
+// the user left it across LiveView patches.
+//
+// A patch can reset scrollLeft without anyone asking: morphdom re-inserts
+// (appendChild) keyed elements when a sibling appears ahead of them, and an
+// element that leaves and re-enters the DOM comes back at scrollLeft 0, as do
+// its descendants. So the position is remembered from real scroll events
+// only, and put back right after every patch. It is deliberately NOT read in
+// beforeUpdate: by then an ancestor may already have been moved and the
+// value is the reset 0, not where the user was. `phx:update` fires
+// synchronously at the end of each patch, before the browser can paint or
+// deliver a scroll event for the reset, so there is no visible jump.
+Hooks.KeepScroll = {
+  mounted() {
+    this.left = this.el.scrollLeft
+    this.onScroll = () => { this.left = this.el.scrollLeft }
+    this.onPatched = () => this.restore()
+    this.el.addEventListener("scroll", this.onScroll, {passive: true})
+    document.addEventListener("phx:update", this.onPatched)
+  },
+  updated() {
+    this.restore()
+  },
+  restore() {
+    // If the content got narrower the browser clamps this; the scroll event
+    // that follows then records the clamped position.
+    if (this.el.scrollLeft !== this.left) this.el.scrollLeft = this.left
+  },
+  destroyed() {
+    this.el.removeEventListener("scroll", this.onScroll)
+    document.removeEventListener("phx:update", this.onPatched)
+  }
+}
+
 // SortableGoals — drag goal cards (by their ⋮⋮ handle) within the Active
 // or Paused grid on /goals; pushes the grid's new order.
 Hooks.SortableGoals = {

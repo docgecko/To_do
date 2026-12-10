@@ -747,7 +747,11 @@ defmodule ToDoWeb.TaskLive.Smart do
            scroll container is stretched so its scrollbar reaches the
            viewport floor; the negative bottom margin cancels <main>'s
            padding so it sits right at the edge. --%>
-      <div class={["pb-4 overflow-x-auto", @tall && "md:min-h-[calc(100vh-7rem)] md:-mb-6"]}>
+      <div
+        id={"smart-#{@scope}-#{@mode}-board-#{b.board.id}-scroll"}
+        phx-hook="KeepScroll"
+        class={["pb-4 overflow-x-auto", @tall && "md:min-h-[calc(100vh-7rem)] md:-mb-6"]}
+      >
         <%!-- Groups stack vertically on mobile; horizontal kanban at md. --%>
         <div class="flex flex-col gap-6 md:flex-row md:items-start md:min-w-max md:pr-6">
           <div :for={grp <- b.groups} class="flex flex-col gap-2 w-full md:w-auto">
@@ -1190,7 +1194,12 @@ defmodule ToDoWeb.TaskLive.Smart do
           </ul>
         </div>
 
-        <%!-- ============ Wrap-up modal ============ --%>
+        <%!-- ============ Wrap-up modal ============
+             In a permanent, keyed slot (display: contents, so it takes no
+             space): inserting the modal straight into the sibling list
+             would make the DOM patch move the boards below it, which
+             resets their horizontal scroll. --%>
+        <div id="smart-modals" class="contents">
         <.form_modal
           :if={@wrap_up}
           id="wrap-up-modal"
@@ -1269,6 +1278,7 @@ defmodule ToDoWeb.TaskLive.Smart do
             </.modal_footer>
           </div>
         </.form_modal>
+        </div>
 
         <%!-- ============ Boards view ============
              Today with a plan splits the way the list does: a Planned

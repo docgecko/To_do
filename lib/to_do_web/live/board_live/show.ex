@@ -805,6 +805,18 @@ defmodule ToDoWeb.BoardLive.Show do
         </button>
       </:actions>
 
+      <%!-- Modals live in a permanent, keyed slot. If a modal were inserted
+           directly ahead of the board, the DOM patch would re-create (or
+           move) the board's scroll container to make room, and a re-created
+           container starts back at scrollLeft 0 — the board jumped to its
+           start every time a task was opened. With a fixed slot, opening a
+           modal only changes this div's children.
+
+           Each modal's first field carries phx-mounted={JS.focus()} as well
+           as autofocus: the browser only honours autofocus when nothing
+           else has focus, and the card that was clicked to open the modal
+           now survives the patch and keeps it. --%>
+      <div id="board-modals">
       <%!-- Group modal --%>
       <.form_modal
         :if={@modal && @modal.kind == :group}
@@ -825,6 +837,7 @@ defmodule ToDoWeb.BoardLive.Show do
             placeholder="e.g. Functional, Operational, Waiting"
             required
             autofocus
+            phx-mounted={JS.focus()}
           />
 
           <div>
@@ -914,6 +927,7 @@ defmodule ToDoWeb.BoardLive.Show do
             placeholder="e.g. Backlog, In Progress, Done"
             required
             autofocus
+            phx-mounted={JS.focus()}
           />
 
           <.input
@@ -991,6 +1005,7 @@ defmodule ToDoWeb.BoardLive.Show do
             placeholder="Task title"
             required
             autofocus
+            phx-mounted={JS.focus()}
           />
 
           <.input
@@ -1155,16 +1170,24 @@ defmodule ToDoWeb.BoardLive.Show do
           </.modal_footer>
         </.form>
       </.form_modal>
+      </div>
 
-      <div class="space-y-4">
+      <div id="board-body" class="space-y-4">
         <%!-- overflow-x-auto scopes horizontal kanban scroll to this
              region so it doesn't propagate up to <main> and drag the
              board header sideways. md:min-h-… stretches this container
              so its bottom (where the horizontal scrollbar lives)
              reaches the viewport floor even when columns are short.
              The negative bottom margin cancels <main>'s p-6 padding
-             so the scrollbar sits at the viewport edge. --%>
-        <div class="pb-8 overflow-x-auto md:min-h-[calc(100vh-7rem)] md:-mb-6">
+             so the scrollbar sits at the viewport edge.
+
+             The id keeps this element across patches and KeepScroll puts
+             its horizontal position back if a patch disturbs it. --%>
+        <div
+          id={"board-#{@board.id}-scroll"}
+          phx-hook="KeepScroll"
+          class="pb-8 overflow-x-auto md:min-h-[calc(100vh-7rem)] md:-mb-6"
+        >
           <%!--
             Layout pivot at the `md` breakpoint:
               * Mobile (< md): groups stack vertically full-width, columns
